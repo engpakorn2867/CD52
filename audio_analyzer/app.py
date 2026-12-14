@@ -116,6 +116,7 @@ def create_app(data_dir: Path | None = None, runner=pipeline.run) -> FastAPI:
 
         return {
             "whisper_model": settings.whisper_model,
+            "whisper_model_th": settings.whisper_model_th,
             "diarization": bool(settings.hf_token),
             "claude": _claude_available(),
         }

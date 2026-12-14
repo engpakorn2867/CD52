@@ -57,7 +57,21 @@ def run(src: Path, filename: str, opts: Options, progress: ProgressFn | None = N
                 diar_engine = "pyannote"
             except diarize.DiarizationUnavailable as exc:
                 log.warning("%s", exc)
-                notes.append(str(exc))
+                try:
+                    turns = diarize.diarize_by_embeddings(
+                        wav,
+                        segments,
+                        num_speakers=opts.num_speakers,
+                        min_speakers=opts.min_speakers,
+                        max_speakers=opts.max_speakers,
+                    )
+                    diar_engine = "embedding-clustering"
+                    notes.append(
+                        f"{exc} — ใช้วิธีแยกผู้พูดแบบสำรอง (จัดกลุ่มเสียง) แทน ซึ่งแม่นน้อยกว่าเล็กน้อย"
+                    )
+                except Exception as fallback_exc:  # noqa: BLE001 - diarization is optional
+                    log.warning("fallback diarization failed: %s", fallback_exc)
+                    notes.append(str(exc))
 
     report("กำลังจัดเรียงบทสนทนา", 0.80)
     utterances = merge.build_utterances(segments, turns)
@@ -76,7 +90,7 @@ def run(src: Path, filename: str, opts: Options, progress: ProgressFn | None = N
         topics=topic_list,
         overall_summary=overall,
         engines={
-            "transcription": f"faster-whisper ({opts.whisper_model or transcribe.settings.whisper_model})",
+            "transcription": f"faster-whisper ({transcribe.pick_model(opts.language, opts.whisper_model)})",
             "diarization": diar_engine,
             "topics": topic_engine,
             "notes": notes,

@@ -2,8 +2,10 @@
 
 เว็บแอปสำหรับอัปโหลดคลิปเสียงหรือวิดีโอ ระบบจะทำงานให้ 3 อย่าง:
 
-1. **ถอดเสียงเป็นข้อความ** ด้วย [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (Whisper large-v3 รองรับภาษาไทย) ทำงานในเครื่อง
+1. **ถอดเสียงเป็นข้อความ** ด้วย [faster-whisper](https://github.com/SYSTRAN/faster-whisper) ทำงานในเครื่อง
+   ถ้าเลือกภาษาไทย ระบบจะใช้ Whisper ที่เทรนกับภาษาไทยโดยเฉพาะ ([Thonburian Whisper](https://huggingface.co/biodatlab/distill-whisper-th-large-v3) แบบ distill) ซึ่งถอดภาษาไทยได้แม่นกว่า Whisper ปกติมาก
 2. **แยกผู้พูด** (ใครพูดตอนไหน) ด้วย [pyannote.audio](https://github.com/pyannote/pyannote-audio) ทำงานในเครื่อง
+   ถ้ายังไม่ได้ตั้ง `HF_TOKEN` ระบบจะใช้วิธีสำรองที่ไม่ต้องสมัครอะไร (จัดกลุ่มเสียงด้วยโมเดล speaker embedding) ซึ่งแยกผู้พูดได้ แต่แม่นน้อยกว่าเล็กน้อยตอนพูดแทรกกันหรือพูดสั้นมาก
 3. **แยกหัวข้อ** ทั้งหมดในคลิป พร้อมชื่อหัวข้อ เวลาเริ่มและจบ ผู้พูดในแต่ละหัวข้อ และสรุป
    - แบบออฟไลน์ (ค่าเริ่มต้น): แบ่งช่วงตามความคล้ายของเนื้อหา และตั้งชื่อหัวข้อจากคำสำคัญ
    - แบบ Claude (ไม่บังคับ): ตั้งชื่อหัวข้อเป็นภาษาธรรมชาติ สรุปแต่ละหัวข้อ ประเด็นสำคัญ และสรุปภาพรวม
@@ -33,7 +35,9 @@ pip install -r requirements.txt
    - https://huggingface.co/pyannote/segmentation-3.0
 3. ตั้งค่าตัวแปร `HF_TOKEN=hf_xxx`
 
-ถ้าไม่ตั้งค่า ระบบจะยังถอดเสียงและแยกหัวข้อได้ตามปกติ แต่ทุกประโยคจะเป็น "ผู้พูด 1" ทั้งหมด
+ถ้าไม่ตั้งค่า ระบบจะใช้วิธีแยกผู้พูดแบบสำรองแทน (ไม่ต้องใช้บัญชี Hugging Face) ผลจะบอกไว้ในส่วน "notes" ว่าใช้วิธีไหน
+
+ระบบปิดการส่งสถิติการใช้งานของ pyannote.audio ไว้ให้ (`PYANNOTE_METRICS_ENABLED=false`) เพราะไฟล์ประชุมเป็นข้อมูลส่วนตัว
 
 ### เปิดใช้ Claude สำหรับวิเคราะห์หัวข้อ (ไม่บังคับ)
 
@@ -47,15 +51,18 @@ export ANTHROPIC_API_KEY=sk-ant-xxx    # ไม่บังคับ
 python -m audio_analyzer               # เปิด http://127.0.0.1:8000
 ```
 
-ครั้งแรกระบบจะดาวน์โหลดโมเดล (Whisper large-v3-turbo ประมาณ 1.6 GB) ครั้งถัดไปไม่ต้องโหลดอีก
+ครั้งแรกระบบจะดาวน์โหลดโมเดลจาก huggingface.co (Whisper ภาษาไทยประมาณ 1.5 GB, large-v3-turbo ประมาณ 1.6 GB, โมเดลแยกผู้พูดประมาณ 30 MB) ครั้งถัดไปไม่ต้องโหลดอีก
+
+ความเร็วโดยประมาณบน CPU 4 คอร์ (ไม่มีการ์ดจอ): คลิป 3 นาทีใช้เวลาประมาณ 3 นาที
 
 ## ตั้งค่าเพิ่มเติม (ตัวแปร environment)
 
 | ตัวแปร | ค่าเริ่มต้น | ความหมาย |
 |---|---|---|
-| `WHISPER_MODEL` | `large-v3-turbo` | `large-v3` แม่นที่สุด, `small` / `medium` เร็วกว่า |
+| `WHISPER_MODEL` | `large-v3-turbo` | ใช้กับภาษาอื่นนอกจากไทย: `large-v3` แม่นที่สุด, `small` / `medium` เร็วกว่า |
+| `WHISPER_MODEL_TH` | `pariya47/distill-whisper-th-large-v3-ct2` | ใช้เมื่อเลือกภาษาไทยและไม่ได้เลือกโมเดลเอง ตั้งเป็น `off` เพื่อใช้ `WHISPER_MODEL` แทน (รุ่นใหญ่กว่าแต่ช้ากว่า ~6 เท่าบน CPU: `Vinxscribe/biodatlab-whisper-th-large-v3-faster`) |
 | `DEVICE` | `auto` | `cuda` หรือ `cpu` |
-| `HF_TOKEN` | – | ใช้สำหรับการแยกผู้พูด |
+| `HF_TOKEN` | – | ใช้สำหรับการแยกผู้พูดด้วย pyannote (ถ้าไม่ตั้งจะใช้วิธีสำรอง) |
 | `DIARIZATION_MODEL` | `pyannote/speaker-diarization-3.1` | |
 | `TOPIC_ENGINE` | `auto` | `claude` หรือ `local` |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | |
@@ -78,8 +85,8 @@ python -m audio_analyzer               # เปิด http://127.0.0.1:8000
 audio_analyzer/
   audio.py       แปลงไฟล์เป็น WAV 16kHz mono ด้วย ffmpeg
   transcribe.py  ถอดเสียง (faster-whisper พร้อม timestamp ระดับคำ)
-  diarize.py     แยกผู้พูด (pyannote)
-  merge.py       จับคู่คำกับผู้พูดและรวมเป็นประโยค พร้อมสถิติเวลาพูด
+  diarize.py     แยกผู้พูด (pyannote หรือวิธีสำรองแบบจัดกลุ่มเสียงเมื่อไม่มี HF_TOKEN)
+  merge.py       จับคู่ข้อความกับผู้พูดและรวมเป็นประโยค (ภาษาไทยเปลี่ยนผู้พูดได้เฉพาะตรงช่องว่าง ไม่หั่นกลางคำ) พร้อมสถิติเวลาพูด
   topics.py      แยกหัวข้อ (Claude หรือ TextTiling แบบออฟไลน์)
   exporters.py   ส่งออกเป็น Markdown / SRT / TXT / JSON
   pipeline.py    รวมทุกขั้นตอน

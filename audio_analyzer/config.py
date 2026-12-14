@@ -16,6 +16,12 @@ def _env(name: str, default: str | None = None) -> str | None:
 class Settings:
     # Whisper model size: tiny, base, small, medium, large-v3, large-v3-turbo
     whisper_model: str = field(default_factory=lambda: _env("WHISPER_MODEL", "large-v3-turbo"))
+    # Used instead of whisper_model when the language is Thai and no model was picked for
+    # the job. Thai fine-tuned Whisper (Thonburian, distilled) is far more accurate on Thai
+    # speech than stock Whisper and about as fast as large-v3-turbo. Set to "off" to disable.
+    whisper_model_th: str = field(
+        default_factory=lambda: _env("WHISPER_MODEL_TH", "pariya47/distill-whisper-th-large-v3-ct2")
+    )
     # "auto" picks cuda when available, otherwise cpu
     device: str = field(default_factory=lambda: _env("DEVICE", "auto"))
     # Hugging Face token, needed for pyannote speaker diarization

@@ -121,7 +121,7 @@
 
       <label for="whisperModel">โมเดลถอดเสียง</label>
       <select id="whisperModel">
-        <option value="">ค่าเริ่มต้นของเซิร์ฟเวอร์</option>
+        <option value="">ค่าเริ่มต้น (ภาษาไทยใช้ Whisper ที่เทรนภาษาไทย)</option>
         <option value="large-v3">large-v3 (แม่นที่สุด ช้า)</option>
         <option value="large-v3-turbo">large-v3-turbo (แม่น เร็วกว่า)</option>
         <option value="medium">medium</option>
@@ -304,7 +304,7 @@ function renderResult(job) {
 }
 
 api("/api/health").then(h => {
-  $("#engines").textContent = `Whisper: ${h.whisper_model} · แยกผู้พูด: ${h.diarization ? "พร้อม" : "ยังไม่ตั้ง HF_TOKEN"} · Claude: ${h.claude ? "พร้อม" : "ไม่ได้ตั้งค่า (ใช้แบบออฟไลน์)"}`;
+  $("#engines").textContent = `Whisper: ${h.whisper_model} (ภาษาไทย: ${h.whisper_model_th}) · แยกผู้พูด: ${h.diarization ? "pyannote" : "แบบสำรอง (ยังไม่ตั้ง HF_TOKEN)"} · Claude: ${h.claude ? "พร้อม" : "ไม่ได้ตั้งค่า (ใช้แบบออฟไลน์)"}`;
 }).catch(() => {});
 loadJobs();
 </script>

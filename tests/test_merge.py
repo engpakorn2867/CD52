@@ -31,3 +31,30 @@ def test_long_pause_splits_same_speaker():
     utts = build_utterances(segs, [])
     assert [u.text for u in utts] == ["a", "b"]
     assert [u.id for u in utts] == [0, 1]
+
+
+def test_thai_tone_mark_is_never_split_from_its_consonant():
+    # Whisper word timestamps can cut "เท่า" into "เท" + "่า" with a pause between them
+    words = [Word(0.0, 1.0, " เงินเท"), Word(3.5, 4.0, "่า"), Word(4.0, 5.0, " เดิม")]
+    utts = build_utterances([Segment(0, 6, "", words=words)], [SpeakerTurn(0, 3, "A"), SpeakerTurn(3, 6, "B")])
+    assert [(u.speaker, u.text) for u in utts] == [("A", "เงินเท่า"), ("B", "เดิม")]
+
+
+def test_thai_speaker_changes_only_between_phrases():
+    # Thai words have no spaces, so Whisper's word pieces are parts of a word ("มั" + "น")
+    words = [Word(0, 0.5, " มั"), Word(0.5, 1.0, "นมีเรื่อง"), Word(1.0, 3.0, "ร้านขาย"), Word(3.2, 4.0, " ครับ")]
+    turns = [SpeakerTurn(0, 0.6, "A"), SpeakerTurn(0.6, 3.1, "B"), SpeakerTurn(3.1, 4, "A")]
+    utts = build_utterances([Segment(0, 4, "", words=words)], turns)
+    assert [(u.speaker, u.text) for u in utts] == [("B", "มันมีเรื่องร้านขาย"), ("A", "ครับ")]
+
+
+def test_zero_length_words_take_the_turn_they_fall_in():
+    turns = [SpeakerTurn(0, 10, "A"), SpeakerTurn(10, 11, "B")]
+    assert speaker_for(9.5, 9.5, turns) == "A"
+
+
+def test_brief_speaker_flicker_is_smoothed():
+    words = [Word(0, 1, " I"), Word(1.0, 1.2, " am"), Word(1.2, 2.0, " here"), Word(5, 6, " yes")]
+    turns = [SpeakerTurn(0, 1, "A"), SpeakerTurn(1, 1.2, "B"), SpeakerTurn(1.2, 2.0, "A"), SpeakerTurn(4.5, 6, "B")]
+    utts = build_utterances([Segment(0, 6, "", words=words)], turns)
+    assert [(u.speaker, u.text) for u in utts] == [("A", "I am here"), ("B", "yes")]
