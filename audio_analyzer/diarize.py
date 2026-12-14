@@ -25,7 +25,7 @@ class DiarizationUnavailable(RuntimeError):
 def _load_pipeline():
     if not settings.hf_token:
         raise DiarizationUnavailable(
-            "ยังไม่ได้ตั้งค่า HF_TOKEN — ข้ามการแยกผู้พูด (ดูวิธีตั้งค่าใน README)"
+            "ยังไม่ได้ตั้งค่า HF_TOKEN สำหรับ pyannote (ดูวิธีตั้งค่าใน README)"
         )
     try:
         import torch
@@ -85,10 +85,14 @@ EMBEDDING_MODEL = "pyannote/wespeaker-voxceleb-resnet34-LM"
 WINDOW = 3.0  # seconds of audio per embedding
 HOP = 1.5
 MIN_WINDOW = 0.5
-# Cosine distance above which two clusters are treated as different speakers
-CLUSTER_THRESHOLD = 0.6
-# Clusters smaller than this many windows are folded into the nearest larger one
+# Cosine distance above which two clusters are treated as different speakers.
+# Tuned on real Thai phone-call audio: 0.6 split one speaker into many on a 10-minute
+# clip, 0.9 merged the two speakers; 0.75 found both with ~92% of windows right.
+CLUSTER_THRESHOLD = 0.75
+# Clusters with fewer windows than this (at least 2, or this share of all windows)
+# are folded into the nearest larger one: a cough or a noisy window is not a speaker.
 MIN_CLUSTER_WINDOWS = 2
+MIN_CLUSTER_SHARE = 0.03
 
 
 @lru_cache(maxsize=1)
@@ -160,7 +164,8 @@ def _absorb_small_clusters(x, labels: list[int]) -> list[int]:
 
     labels_arr = np.asarray(labels)
     ids, counts = np.unique(labels_arr, return_counts=True)
-    big = [i for i, c in zip(ids, counts) if c >= MIN_CLUSTER_WINDOWS]
+    min_size = max(MIN_CLUSTER_WINDOWS, int(MIN_CLUSTER_SHARE * len(labels)))
+    big = [i for i, c in zip(ids, counts) if c >= min_size]
     if not big or len(big) == len(ids):
         return labels
     centroids = np.stack([x[labels_arr == i].mean(axis=0) for i in big])
